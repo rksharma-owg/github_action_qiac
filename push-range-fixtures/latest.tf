@@ -1,1 +1,1 @@
-output "latest" { value = "latest" }
+output "latest" { value = "range verified" }
