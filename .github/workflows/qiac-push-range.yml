@@ -24,6 +24,7 @@ jobs:
           git diff --name-only "$before" "$after" | tee "$RUNNER_TEMP/push-paths"
           grep -Fx 'push-range-fixtures/earlier.tf' "$RUNNER_TEMP/push-paths"
           grep -Fx 'push-range-fixtures/latest.tf' "$RUNNER_TEMP/push-paths"
+          git diff --exit-code HEAD~3 HEAD -- entrypoint.sh README.md
           git log -1 --format='Entrypoint source revision: %H' -- entrypoint.sh
           fixture="$RUNNER_TEMP/qiac-stub"
           mkdir -p "$fixture"
@@ -35,7 +36,7 @@ jobs:
               shift
               find "$1" -type f | sort >&2
               find "$1" -type f | sed "s|^$1/||" | sort > /fixture/scanned-paths
-              printf '%s\n' '{}'
+              printf '%s\n' 'The scan result is successfully retrieved. JSON output is as follows: {"status":"FINISHED","result":[]}'
               exit 0
             fi
             shift
