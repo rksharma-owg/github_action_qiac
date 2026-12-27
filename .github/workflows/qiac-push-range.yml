@@ -1,0 +1,59 @@
+name: Verify IaC file selection on a multi-commit push
+on:
+  push:
+    branches: [ci/push-range-baseline, ci/push-range-patched]
+    paths: ['push-range-fixtures/**']
+permissions:
+  contents: read
+jobs:
+  select-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the actual push payload with the Alpine entry point
+        shell: bash
+        run: |
+          set -euo pipefail
+          before=$(jq -er .before "$GITHUB_EVENT_PATH")
+          after=$(jq -er .after "$GITHUB_EVENT_PATH")
+          test "$after" = "$(git rev-parse HEAD)"
+          test "$(git rev-list --count "$before..$after")" = 2
+          git diff --name-only "$before" "$after" | tee "$RUNNER_TEMP/push-paths"
+          grep -Fx 'push-range-fixtures/earlier.tf' "$RUNNER_TEMP/push-paths"
+          grep -Fx 'push-range-fixtures/latest.tf' "$RUNNER_TEMP/push-paths"
+          git log -1 --format='Entrypoint source revision: %H' -- entrypoint.sh
+          fixture="$RUNNER_TEMP/qiac-stub"
+          mkdir -p "$fixture"
+          cp "$GITHUB_EVENT_PATH" "$fixture/push.json"
+          cat > "$fixture/qiac" <<'SH'
+          #!/bin/sh
+          while [ "$#" -gt 0 ]; do
+            if [ "$1" = -d ]; then
+              shift
+              find "$1" -type f | sort >&2
+              find "$1" -type f | sed "s|^$1/||" | sort > /fixture/scanned-paths
+              printf '%s\n' '{}'
+              exit 0
+            fi
+            shift
+          done
+          exit 1
+          SH
+          chmod +x "$fixture/qiac"
+          docker build -t qiac-push-range-fixture - <<'DOCKERFILE'
+          FROM alpine:3.22.0
+          RUN apk add --no-cache git python3
+          DOCKERFILE
+          docker run --rm --network none -v "$PWD:/workspace" -v "$fixture:/fixture" \
+            -v "$PWD/resultParser.py:/resultParser.py:ro" \
+            -w /workspace -e PATH=/fixture:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            -e GITHUB_WORKSPACE=/workspace -e GITHUB_EVENT_NAME=push \
+            -e GITHUB_EVENT_PATH=/fixture/push.json -e "GITHUB_SHA=$GITHUB_SHA" \
+            -e "GITHUB_REF=$GITHUB_REF" -e "GITHUB_REPOSITORY=$GITHUB_REPOSITORY" \
+            -e URL=https://example.invalid -e UNAME=fixture -e PASS=fixture \
+            qiac-push-range-fixture sh entrypoint.sh .
+          printf '%s\n' 'push-range-fixtures/earlier.tf' 'push-range-fixtures/latest.tf' > "$fixture/expected"
+          diff -u "$fixture/expected" "$fixture/scanned-paths"
