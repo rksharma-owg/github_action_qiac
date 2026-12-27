@@ -1,1 +1,1 @@
-output "latest" { value = "range verified" }
+output "latest" { value = "final range validation" }
