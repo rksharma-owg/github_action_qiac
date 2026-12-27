@@ -1,0 +1,101 @@
+name: Reproduce documented SARIF upload
+on:
+  push:
+    branches: [ci/sarif-upload-reproduction]
+jobs:
+  readme-default-token:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Generate an empty SARIF from the unmodified Qualys entry point
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream=56b6e64418bc9a817cc77edb22d82f0f89c40dc6
+          test "$(git rev-parse HEAD^)" = "$upstream"
+          fixture_dir="$(mktemp -d)"
+          git show "$upstream:entrypoint.sh" > "$fixture_dir/entrypoint.sh"
+          git -C "$fixture_dir" init -q
+          for commit in first second; do
+            git -C "$fixture_dir" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm "$commit"
+          done
+          (
+            cd "$fixture_dir"
+            env -u AUTHTYPE GITHUB_WORKSPACE="$fixture_dir" URL=https://example.invalid UNAME=fixture PASS=fixture bash entrypoint.sh .
+          )
+          jq -e '.version == "2.1.0" and .runs[0].tool.driver.name == "QualysIaCSecurity" and .runs[0].results == []' "$fixture_dir/response.sarif"
+          cp "$fixture_dir/response.sarif" response.sarif
+      - name: Upload SARIF file
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: response.sarif
+  control-v3-write-token:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Generate an empty SARIF from the unmodified Qualys entry point
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream=56b6e64418bc9a817cc77edb22d82f0f89c40dc6
+          test "$(git rev-parse HEAD^)" = "$upstream"
+          fixture_dir="$(mktemp -d)"
+          git show "$upstream:entrypoint.sh" > "$fixture_dir/entrypoint.sh"
+          git -C "$fixture_dir" init -q
+          for commit in first second; do
+            git -C "$fixture_dir" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm "$commit"
+          done
+          (
+            cd "$fixture_dir"
+            env -u AUTHTYPE GITHUB_WORKSPACE="$fixture_dir" URL=https://example.invalid UNAME=fixture PASS=fixture bash entrypoint.sh .
+          )
+          jq -e '.version == "2.1.0" and .runs[0].tool.driver.name == "QualysIaCSecurity" and .runs[0].results == []' "$fixture_dir/response.sarif"
+          cp "$fixture_dir/response.sarif" response.sarif
+      - name: Upload SARIF file
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: response.sarif
+  control-v4-write-token:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Generate an empty SARIF from the unmodified Qualys entry point
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream=56b6e64418bc9a817cc77edb22d82f0f89c40dc6
+          test "$(git rev-parse HEAD^)" = "$upstream"
+          fixture_dir="$(mktemp -d)"
+          git show "$upstream:entrypoint.sh" > "$fixture_dir/entrypoint.sh"
+          git -C "$fixture_dir" init -q
+          for commit in first second; do
+            git -C "$fixture_dir" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm "$commit"
+          done
+          (
+            cd "$fixture_dir"
+            env -u AUTHTYPE GITHUB_WORKSPACE="$fixture_dir" URL=https://example.invalid UNAME=fixture PASS=fixture bash entrypoint.sh .
+          )
+          jq -e '.version == "2.1.0" and .runs[0].tool.driver.name == "QualysIaCSecurity" and .runs[0].results == []' "$fixture_dir/response.sarif"
+          cp "$fixture_dir/response.sarif" response.sarif
+      - name: Upload SARIF file
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: response.sarif
